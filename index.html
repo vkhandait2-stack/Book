@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title> MOSAM Book Search</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+body{
+background:#020617;
+min-height:100vh;
+padding:20px;
+color:white;
+}
+
+.container{
+max-width:900px;
+margin:auto;
+}
+
+.header{
+text-align:center;
+margin-bottom:30px;
+}
+
+.logo{
+font-size:42px;
+font-weight:700;
+background:linear-gradient(to right,#3b82f6,#06b6d4);
+-webkit-background-clip:text;
+-webkit-text-fill-color:transparent;
+}
+
+.tagline{
+margin-top:10px;
+color:#94a3b8;
+font-size:17px;
+}
+
+.card{
+background:rgba(15,23,42,0.9);
+border:1px solid rgba(255,255,255,0.08);
+backdrop-filter:blur(10px);
+padding:25px;
+border-radius:24px;
+margin-bottom:25px;
+box-shadow:0 10px 30px rgba(0,0,0,0.4);
+}
+
+.section-title{
+font-size:22px;
+font-weight:600;
+margin-bottom:15px;
+}
+
+.upload-box{
+border:2px dashed #334155;
+padding:30px;
+border-radius:20px;
+text-align:center;
+background:#0f172a;
+transition:0.3s;
+}
+
+.upload-box:hover{
+border-color:#3b82f6;
+}
+
+input[type=file]{
+width:100%;
+padding:14px;
+background:#1e293b;
+border:none;
+border-radius:14px;
+color:white;
+margin-top:10px;
+}
+
+input[type=text]{
+width:100%;
+padding:16px;
+border:none;
+border-radius:16px;
+background:#0f172a;
+color:white;
+font-size:16px;
+outline:none;
+border:1px solid #334155;
+}
+
+button{
+width:100%;
+padding:16px;
+margin-top:16px;
+border:none;
+border-radius:16px;
+background:linear-gradient(to right,#2563eb,#06b6d4);
+color:white;
+font-size:16px;
+font-weight:600;
+cursor:pointer;
+transition:0.3s;
+}
+
+button:hover{
+transform:translateY(-2px);
+opacity:0.95;
+}
+
+.preview{
+width:100%;
+margin-top:18px;
+border-radius:18px;
+max-height:400px;
+object-fit:cover;
+display:none;
+}
+
+.result{
+margin-top:20px;
+padding:18px;
+border-radius:18px;
+background:#0f172a;
+line-height:1.8;
+}
+
+.book-card{
+background:#0f172a;
+padding:18px;
+border-radius:18px;
+margin-top:15px;
+border:1px solid #1e293b;
+transition:0.3s;
+}
+
+.book-card:hover{
+transform:translateY(-3px);
+border-color:#3b82f6;
+}
+
+.available{
+color:#22c55e;
+font-weight:600;
+font-size:18px;
+}
+
+.notfound{
+color:#ef4444;
+font-weight:600;
+}
+
+.loading{
+animation:pulse 1s infinite;
+}
+
+@keyframes pulse{
+0%{opacity:0.4}
+50%{opacity:1}
+100%{opacity:0.4}
+}
+
+.footer{
+text-align:center;
+margin-top:20px;
+color:#64748b;
+font-size:14px;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="header">
+<div class="logo">📚 MOSAM Book VAULT</div>
+<div class="tagline">Search Any Book Instantly</div>
+</div>
+
+<div class="card">
+<div class="section-title">📸 Scan New Book</div>
+
+<div class="upload-box">
+<input type="file" id="imageInput" accept="image/*">
+<img id="preview" class="preview">
+<button onclick="scanBook()">Scan Book</button>
+
+<input type="text" id="bookName" placeholder="Book Name">
+
+<input type="text" id="authorName" placeholder="Author Name">
+
+<button onclick="saveBook()">Save Book</button>
+</div>
+
+<div id="scanResult"></div>
+
+</div>
+
+<div class="card">
+<div class="section-title">🔍 Search Book</div>
+
+<input type="text" id="searchInput" placeholder="Search by Book Name or Author">
+
+<button onclick="searchBook()">Search Book</button>
+
+<div id="searchResult"></div>
+
+</div>
+
+<div class="footer">
+Powered By AI Library System
+</div>
+
+</div>
+
+<script>
+
+const API = "https://sheetdb.io/api/v1/5o633b0a8gpm1";
+
+async function scanBook(){
+
+const file = document.getElementById('imageInput').files[0];
+
+if(!file){
+alert('Please Select Book Image');
+return;
+}
+
+const preview = document.getElementById('preview');
+preview.src = URL.createObjectURL(file);
+preview.style.display='block';
+
+const result = document.getElementById('scanResult');
+
+result.innerHTML = `
+<div class="result loading">
+⏳ AI Reading Hindi Book Cover...
+</div>
+`;
+
+try{
+
+const { data:{ text } } = await Tesseract.recognize(
+file,
+'hin+eng'
+);
+
+let cleanText = text
+.replace(/\n/g,' ')
+.replace(/[^\u0900-\u097Fa-zA-Z0-9 ]/g,' ')
+.replace(/\s+/g,' ')
+.trim();
+
+let words = cleanText.split(' ');
+
+let suggestedBook = words.slice(0,6).join(' ');
+let suggestedAuthor = words.slice(6,12).join(' ');
+
+if(suggestedBook.length < 3){
+suggestedBook = 'Book Name Not Detected';
+}
+
+if(suggestedAuthor.length < 3){
+suggestedAuthor = 'Author Not Detected';
+}
+
+document.getElementById('bookName').value = suggestedBook;
+document.getElementById('authorName').value = suggestedAuthor;
+
+result.innerHTML = `
+<div class="result">
+✅ OCR Complete
+<br><br>
+✏ Please Check Book Name & Author
+<br><br>
+📖 Suggested Book:<br>${suggestedBook}
+<br><br>
+✍ Suggested Author:<br>${suggestedAuthor}
+</div>
+`;
+
+}catch(err){
+
+result.innerHTML = `
+<div class="result notfound">
+❌ Scan Failed
+</div>
+`;
+
+}
+
+}
+
+async function saveBook(){
+
+const book = document.getElementById('bookName').value;
+const author = document.getElementById('authorName').value;
+
+const result = document.getElementById('scanResult');
+
+if(book==''){
+alert('Enter Book Name');
+return;
+}
+
+await fetch(API,{
+method:'POST',
+headers:{
+'Content-Type':'application/json'
+},
+body:JSON.stringify({
+data:[{
+book:book,
+author:author
+}]
+})
+});
+
+result.innerHTML += `
+<br><br>
+<div class="available">
+☁ Book Saved Successfully
+</div>
+`;
+
+}
+
+async function searchBook(){
+
+const search = document.getElementById('searchInput').value.toLowerCase();
+
+const resultDiv = document.getElementById('searchResult');
+
+if(search==''){
+alert('Enter Book Name');
+return;
+}
+
+resultDiv.innerHTML = `
+<div class="result loading">
+⏳ Searching Books...
+</div>
+`;
+
+try{
+
+const response = await fetch(API);
+const data = await response.json();
+
+const found = data.filter(item =>
+item.book.toLowerCase().includes(search) ||
+item.author.toLowerCase().includes(search)
+);
+
+if(found.length==0){
+
+resultDiv.innerHTML = `
+<div class="result notfound">
+❌ Book Not Available
+</div>
+`;
+
+return;
+
+}
+
+resultDiv.innerHTML='';
+
+found.forEach(item=>{
+
+resultDiv.innerHTML += `
+<div class="book-card">
+<div class="available">✅ Available</div>
+<br>
+📖 <b>${item.book}</b>
+<br><br>
+✍ ${item.author}
+</div>
+`;
+
+});
+
+}catch(err){
+
+resultDiv.innerHTML = `
+<div class="result notfound">
+❌ Error Loading Data
+</div>
+`;
+
+}
+
+}
+
+</script>
+
+</body>
+</html>
